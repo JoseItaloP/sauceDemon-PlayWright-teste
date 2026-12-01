@@ -1,6 +1,7 @@
 import {test, expect} from '@playwright/test'
 import dotenv from 'dotenv'
 import { MakeLogin } from '../../support/Helpers.js'
+import { beforeEach } from 'node:test'
 
 dotenv.config()
 
@@ -57,8 +58,38 @@ test.describe("Visual User Inventory Page", async ()=>{
 })
 
 test.describe("Visual User Cart Page", async ()=>{
-  /*
-    O que testar 
-     1 - Checkout element no canto superior direito da pagina
-  */
+
+     test.beforeEach('', async ({page})=>{
+      await page.goto(process.env.TEST_LINK || "")
+      await MakeLogin(page, process.env.USER_STANDART || '', process.env.SECRET || '')
+
+      expect(page).toHaveURL("https://www.saucedemo.com/inventory.html")
+     })
+
+     test("checkout button in wrong position", async ({page})=>{
+
+      await page.locator(".shopping_cart_container").click()
+    
+      const checkoutUser01 = page.locator("#checkout")
+      const checkoutButon = await checkoutUser01.boundingBox()
+      
+      await page.locator(".bm-burger-button").click()
+      await page.locator("#logout_sidebar_link").click()
+      await page.waitForURL("https://www.saucedemo.com/");
+
+
+      await MakeLogin(page, process.env.USER_VISUAL || '', process.env.SECRET || '')
+      await page.waitForURL("**/inventory.html");
+
+      const iconCart =  page.locator(".shopping_cart_link")
+      await iconCart.click()
+
+      expect(page).toHaveURL("https://www.saucedemo.com/cart.html")
+     
+      const checkoutUser02 = page.locator("#checkout")
+      const checkoutButon02 = await checkoutUser02.boundingBox()
+
+     expect(checkoutButon02).not.toBe(checkoutButon)
+     })
+
 })

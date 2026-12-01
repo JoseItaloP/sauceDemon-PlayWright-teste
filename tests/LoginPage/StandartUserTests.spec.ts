@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import dotenv from 'dotenv'
 import { MakeLogin } from '../../support/Helpers.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 dotenv.config()
 
@@ -245,15 +247,199 @@ test.describe("Standart User Inventory Page", async ()=>{
 })
 
 test.describe("Standart User Cart Page", async ()=>{
-  /*
-    O que testar 
-     1 - Finalizar checkout com item
-     2 - Remover item do cart 
-     3 - Check-out step one page
-      Erro: First Name required
-      Error: Last Name is required
-      Error: Postal Code is required
-     4 - Check-out step two page: verificar se é o mesmo item passado
-     5 - Generate PDF order
-  */
+
+  test.beforeEach('', async ({page})=>{ 
+      await page.goto(process.env.TEST_LINK || "")
+      await MakeLogin(page, process.env.USER_STANDART || '', process.env.SECRET || '')
+
+      expect(page).toHaveURL("https://www.saucedemo.com/inventory.html")
+
+      const item1 = page.locator("#add-to-cart-sauce-labs-backpack")
+      await item1.click()
+      const shopCart = page.locator(".shopping_cart_link")
+      await shopCart.click()
+
+      await expect(page).toHaveURL("https://www.saucedemo.com/cart.html")
+     })
+
+  
+
+     test( "finish the test checkout" , async ({page})=>{
+      await page.waitForURL("**/cart.html")
+      await expect(page).toHaveURL("https://www.saucedemo.com/cart.html")
+
+      //inventory_item_name
+      const pageName = page.locator(".inventory_item_name")
+      await expect(pageName).toHaveText("Sauce Labs Backpack")
+
+      //checkout
+      const checkoutBtt = page.locator("#checkout")
+      await checkoutBtt.click()
+
+      //https://www.saucedemo.com/checkout-step-one.html
+      await expect(page).toHaveURL("https://www.saucedemo.com/checkout-step-one.html")
+
+      // first-name last-name postal-code
+      const firstName = page.locator("#first-name")
+      const lastName = page.locator("#last-name")
+      const postalCode = page.locator("#postal-code")
+
+      await firstName.fill("Name01")
+      await lastName.fill("Name02")
+      await postalCode.fill("streat 001")
+
+      await page.locator("#continue").click()
+
+      //inventory_item_name #finish
+      const ItemName2 = page.locator(".inventory_item_name")
+      await expect(ItemName2).toHaveText("Sauce Labs Backpack")
+
+      await page.locator("#finish").click()
+
+      //complete-header
+      const completeHeader = page.locator(".complete-header")
+      expect(completeHeader).toHaveText("Thank you for your order!")
+
+      await page.locator("#back-to-products").click()
+      expect(page).toHaveURL("https://www.saucedemo.com/inventory.html")
+
+     })
+
+     test( "the error mensage from the step-one checkout page" , async ({page})=>{
+      await page.waitForURL("**/cart.html")
+      await expect(page).toHaveURL("https://www.saucedemo.com/cart.html")
+
+      //inventory_item_name
+      const pageName = page.locator(".inventory_item_name")
+      await expect(pageName).toHaveText("Sauce Labs Backpack")
+
+      //checkout
+      const checkoutBtt = page.locator("#checkout")
+      await checkoutBtt.click()
+
+      //https://www.saucedemo.com/checkout-step-one.html
+      await expect(page).toHaveURL("https://www.saucedemo.com/checkout-step-one.html")
+
+      // first-name last-name postal-code
+      const firstName = page.locator("#first-name")
+      const lastName = page.locator("#last-name")
+      const postalCode = page.locator("#postal-code")
+      
+      //erro 1
+      await page.locator("#continue").click()
+      const errorBox = page.locator(".error-message-container")
+      await expect(errorBox).toHaveText("Error: First Name is required")
+
+      //erro 2
+      await firstName.fill("Name01")
+      await page.locator("#continue").click()
+      await expect(errorBox).toHaveText("Error: Last Name is required")
+
+
+      //erro 3
+      await lastName.fill("Name02")
+      await page.locator("#continue").click()
+      await expect(errorBox).toHaveText("Error: Postal Code is required")
+
+      // error-button CLOSE
+      const closeError = page.locator(".error-button")
+      await closeError.click()
+      await expect(closeError).not.toBeVisible()
+
+      await postalCode.fill("streat 001")
+      await page.locator("#continue").click()
+
+      await expect(page).toHaveURL("https://www.saucedemo.com/checkout-step-two.html")
+     })
+
+     test( "Generate PDF" , async ({page})=>{
+      const donwloadElement = page.waitForEvent('download')
+
+       await page.waitForURL("**/cart.html")
+      await expect(page).toHaveURL("https://www.saucedemo.com/cart.html")
+
+      //inventory_item_name
+      const pageName = page.locator(".inventory_item_name")
+      await expect(pageName).toHaveText("Sauce Labs Backpack")
+
+      //checkout
+      const checkoutBtt = page.locator("#checkout")
+      await checkoutBtt.click()
+
+      //https://www.saucedemo.com/checkout-step-one.html
+      await expect(page).toHaveURL("https://www.saucedemo.com/checkout-step-one.html")
+
+      // first-name last-name postal-code
+      const firstName = page.locator("#first-name")
+      const lastName = page.locator("#last-name")
+      const postalCode = page.locator("#postal-code")
+
+      await firstName.fill("Name01")
+      await lastName.fill("Name02")
+      await postalCode.fill("streat 001")
+
+      await page.locator("#continue").click()
+
+      //inventory_item_name #finish
+      const ItemName2 = page.locator(".inventory_item_name")
+      await expect(ItemName2).toHaveText("Sauce Labs Backpack")
+
+      await page.locator("#finish").click()
+      await page.locator("#generate-pdf-order").click()
+
+      //espera a promise do evento de dowload e pega o nome do arquivo
+      const donwalod = await donwloadElement
+      const fileName = donwalod.suggestedFilename()
+      //verifica o nome od arquivo
+      expect(fileName).toMatch(/^swag-labs-order-.*\.pdf$/)
+      //salva o arquivo em um caminho temporario
+      const tempPath = path.join("test-results", fileName)
+      await donwalod.saveAs(tempPath)
+      //verifica se o arquivo foi baixado com sucesso 
+      const stats = fs.statSync(tempPath);
+      expect(stats.size).toBeGreaterThan(0)
+
+      //remove o arquivo temporario
+      fs.unlinkSync(tempPath)
+
+
+     })
+
+     test( "cancel the buy" , async ({page})=>{
+      await page.waitForURL("**/cart.html")
+      await expect(page).toHaveURL("https://www.saucedemo.com/cart.html")
+
+      //inventory_item_name
+      const pageName = page.locator(".inventory_item_name")
+      await expect(pageName).toHaveText("Sauce Labs Backpack")
+
+      //checkout
+      const checkoutBtt = page.locator("#checkout")
+      await checkoutBtt.click()
+
+      //https://www.saucedemo.com/checkout-step-one.html
+      await expect(page).toHaveURL("https://www.saucedemo.com/checkout-step-one.html")
+
+      // first-name last-name postal-code
+      const firstName = page.locator("#first-name")
+      const lastName = page.locator("#last-name")
+      const postalCode = page.locator("#postal-code")
+
+      await firstName.fill("Name01")
+      await lastName.fill("Name02")
+      await postalCode.fill("streat 001")
+
+      await page.locator("#continue").click()
+
+      //inventory_item_name #finish
+      const ItemName2 = page.locator(".inventory_item_name")
+      await expect(ItemName2).toHaveText("Sauce Labs Backpack")
+
+      // cancel
+      await page.locator('#cancel').click()
+
+      expect(page).toHaveURL('https://www.saucedemo.com/inventory.html')
+     })
 })
+
+
