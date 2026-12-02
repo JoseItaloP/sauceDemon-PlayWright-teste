@@ -138,11 +138,50 @@ test.describe("Problem User Inventory Page", async ()=>{
 })
 
 test.describe("Problem User Cart Page", async ()=>{
-  /*
-    O que testar 
-     1 - Check-out step one page
-        First name com apenas 1 character
-        Last Name não digitavel
-        Não conseguir continuar sem o last name
-  */
+
+    test.beforeEach('', async ({page})=>{ 
+      await page.goto(process.env.TEST_LINK || "")
+      await MakeLogin(page, process.env.USER_PROBLEM || '', process.env.SECRET || '')
+
+      expect(page).toHaveURL("https://www.saucedemo.com/inventory.html")
+     })
+
+    test("checkout step one not completing", async ({page})=>{
+        await page.locator("#add-to-cart-sauce-labs-backpack").click()
+
+        await page.locator(".shopping_cart_container").click()
+        await page.waitForURL("https://www.saucedemo.com/cart.html")
+       
+        const itemName = page.locator("#item_4_title_link")
+        await expect(itemName).toHaveText("Sauce Labs Backpack")
+       
+        const itemDescription = page.locator(".inventory_item_desc")
+        await expect(itemDescription).toContainText("carry.allTheThings() with the sleek, streamlined Sly Pack that melds uncompromising style with unequaled laptop and tablet protection.")
+
+        await page.locator("#checkout").click()
+
+        //first-name
+        const firstNameInput = page.locator("#first-name")
+        await firstNameInput.fill("test")
+        await expect(firstNameInput).toHaveValue("test")
+        
+        //last-name
+        const lastNameInput = page.locator("#last-name")
+        await lastNameInput.fill("test")
+        await expect(lastNameInput).toHaveValue("")
+        
+
+        //postal-code
+        const postalCodeInput = page.locator("#postal-code")
+        await postalCodeInput.fill("test")
+        await expect(postalCodeInput).toHaveValue("test")
+
+        await page.locator("#continue").click()
+        
+        const containerErro = page.locator(".error-message-container")
+        expect(containerErro).toContainText("Error: Last Name is required")
+
+        await page.locator(".error-button").click()
+        
+    })
 })
